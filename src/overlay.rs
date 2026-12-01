@@ -3,7 +3,7 @@
 use std::sync::mpsc::Sender;
 use std::sync::{Mutex, OnceLock};
 
-use pixelvoice_core::OverlayState;
+use pixelvoice_core::{OverlayState, SttBackend};
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
@@ -30,8 +30,12 @@ use crate::focus::UiMessage;
 pub const WM_APP_REFRESH: u32 = windows::Win32::UI::WindowsAndMessaging::WM_APP + 1;
 const HOTKEY_ID: i32 = 1;
 const MENU_TOGGLE_MODE: usize = 1001;
-const MENU_RELOAD_CONFIG: usize = 1002;
-const MENU_EXIT: usize = 1003;
+const MENU_BACKEND_GEMINI: usize = 1002;
+const MENU_BACKEND_WHISPER: usize = 1003;
+const MENU_BACKEND_HYBRID: usize = 1004;
+const MENU_DOWNLOAD_WHISPER: usize = 1005;
+const MENU_RELOAD_CONFIG: usize = 1006;
+const MENU_EXIT: usize = 1007;
 const BUTTON_PX: i32 = 58;
 
 #[derive(Default)]
@@ -244,6 +248,12 @@ unsafe extern "system" fn wnd_proc(
         WM_COMMAND => {
             match wparam.0 & 0xffff {
                 MENU_TOGGLE_MODE => send_ui(UiMessage::ToggleMode),
+                MENU_BACKEND_GEMINI => send_ui(UiMessage::SwitchBackend(SttBackend::Gemini)),
+                MENU_BACKEND_WHISPER => send_ui(UiMessage::SwitchBackend(SttBackend::LocalWhisper)),
+                MENU_BACKEND_HYBRID => {
+                    send_ui(UiMessage::SwitchBackend(SttBackend::HybridWhisperGemini))
+                }
+                MENU_DOWNLOAD_WHISPER => send_ui(UiMessage::DownloadWhisperModel),
                 MENU_RELOAD_CONFIG => send_ui(UiMessage::ReloadConfig),
                 MENU_EXIT => send_ui(UiMessage::Quit),
                 _ => {}
@@ -321,6 +331,25 @@ unsafe fn paint_button(hwnd: HWND) {
 
 unsafe fn show_context_menu(hwnd: HWND) {
     if let Ok(menu) = CreatePopupMenu() {
+        let _ = AppendMenuW(menu, MF_STRING, MENU_BACKEND_GEMINI, w!("Backend: Gemini (Cloud)"));
+        let _ = AppendMenuW(
+            menu,
+            MF_STRING,
+            MENU_BACKEND_WHISPER,
+            w!("Backend: Offline whisper.cpp"),
+        );
+        let _ = AppendMenuW(
+            menu,
+            MF_STRING,
+            MENU_BACKEND_HYBRID,
+            w!("Backend: Hybrid (whisper.cpp + Gemini)"),
+        );
+        let _ = AppendMenuW(
+            menu,
+            MF_STRING,
+            MENU_DOWNLOAD_WHISPER,
+            w!("Download Whisper base.en Model"),
+        );
         let _ = AppendMenuW(menu, MF_STRING, MENU_TOGGLE_MODE, w!("Toggle Rambler / Verbatim"));
         let _ = AppendMenuW(menu, MF_STRING, MENU_RELOAD_CONFIG, w!("Reload config.json"));
         let _ = AppendMenuW(menu, MF_STRING, MENU_EXIT, w!("Exit PixelVoice"));

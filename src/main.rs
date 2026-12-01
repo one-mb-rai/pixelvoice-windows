@@ -27,7 +27,9 @@ fn main() {
     use windows::Win32::Foundation::{LPARAM, WPARAM};
     use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE};
 
-    use crate::config_store::{load_or_create_config, save_config};
+    use crate::config_store::{
+        download_default_whisper_model, load_or_create_config, save_config,
+    };
     use crate::focus::{spawn_focus_watcher, UiMessage};
     use crate::injector::{inject_text, send_clear_all, send_undo};
     use crate::overlay::{create_floating_window, run_message_loop, sync_overlay_window};
@@ -114,6 +116,39 @@ fn main() {
                     log::error!("Transcription failed: {err}");
                     controller.on_transcription_error(err);
                     let hwnd_local = windows::Win32::Foundation::HWND(hwnd_raw as *mut _);
+                    sync_overlay_window(hwnd_local, controller.state());
+                }
+                UiMessage::SwitchBackend(backend) => {
+                    let mut cfg = controller.config().clone();
+                    cfg.backend = backend;
+                    let _ = save_config(&cfg);
+                    let _ = controller.update_config(cfg);
+                    let hwnd_local = windows::Win32::Foundation::HWND(hwnd_raw as *mut _);
+                    sync_overlay_window(hwnd_local, controller.state());
+                }
+                UiMessage::DownloadWhisperModel => {
+                    let tx_dl = tx.clone();
+                    thread::spawn(move || {
+                        let res = download_default_whisper_model()
+                            .map(|p| p.to_string_lossy().into_owned());
+                        let _ = tx_dl.send(UiMessage::ModelDownloadDone(res));
+                    });
+                }
+                UiMessage::ModelDownloadDone(res) => {
+                    let hwnd_local = windows::Win32::Foundation::HWND(hwnd_raw as *mut _);
+                    match res {
+                        Ok(path) => {
+                            let mut cfg = controller.config().clone();
+                            cfg.whisper_model_path = path;
+                            let _ = save_config(&cfg);
+                            let _ = controller.update_config(cfg);
+                            controller.on_transcription_finished();
+                        }
+                        Err(err) => {
+                            log::error!("Whisper model download failed: {err}");
+                            controller.on_transcription_error(err);
+                        }
+                    }
                     sync_overlay_window(hwnd_local, controller.state());
                 }
                 UiMessage::ToggleMode => {

@@ -5,12 +5,18 @@ edition = "2021"
 license = "GPL-3.0-or-later"
 description = "Standalone Windows floating voice dictation overlay powered by pixelvoice-core"
 
+[features]
+default = []
+# Enable on native Windows (with CMake + MSVC/LLVM) to embed whisper.cpp via whisper-rs directly:
+local-whisper = ["pixelvoice-core/local-whisper"]
+
 [target.'cfg(windows)'.dependencies]
 pixelvoice-core = { git = "https://github.com/one-mb-rai/pixelvoice-core.git", branch = "main", features = ["desktop-audio", "native-tls"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 log = "0.4"
 env_logger = "0.11"
+ureq = { version = "2.12", default-features = false, features = ["native-tls"] }
 windows-core = "0.58"
 
 [target.'cfg(windows)'.dependencies.windows]
