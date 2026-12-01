@@ -1,0 +1,36 @@
+[package]
+name = "pixelvoice-windows"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "Standalone Windows floating voice dictation overlay powered by pixelvoice-core"
+
+[target.'cfg(windows)'.dependencies]
+pixelvoice-core = { git = "https://github.com/one-mb-rai/pixelvoice-core.git", branch = "main", features = ["desktop-audio", "native-tls"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+log = "0.4"
+env_logger = "0.11"
+windows-core = "0.58"
+
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.58"
+features = [
+    "implement",
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Com",
+    "Win32_System_DataExchange",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_Threading",
+    "Win32_UI_Accessibility",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
